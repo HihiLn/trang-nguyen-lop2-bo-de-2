@@ -2,7 +2,7 @@
 /* Luyện thi Trạng Nguyên Tiếng Việt lớp 2 – làm bài, chấm điểm, xem lời giải kiểu Azota */
 const TOP = window.TOPICS, EX = window.EXAMS;
 const app = document.getElementById('app');
-const LS = 'tnb1:';
+const LS = 'tnb2:';
 const load = k => { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (e) { return null; } };
 const save = (k, v) => localStorage.setItem(LS + k, JSON.stringify(v));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -942,14 +942,232 @@ def ad_sent(L):
     return dict(t='fill' if typed else 'select', q=q, parts=[p for p in parts if p != ''],
                 ex=('Câu đúng: %s. ' % q_quote(full.rstrip('.')) + tip).strip())
 
+
+# ===================================================================== THI HƯƠNG – bám sát đề gốc (30 câu)
+import huong_b as HB
+for _k in ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H9', 'H10', 'H12', 'H13', 'H14', 'H16', 'H17', 'H19', 'H21', 'H24', 'H27', 'H29', 'H30']:
+    P[_k] = Pool(getattr(HB, _k))
+H30SET = {NFC(x.replace('|', ' ').lower()) for it in HB.H30 for x in it.split(';')}
+OKI = lambda x: NFC(x['text'].replace('*', '').rstrip('.').lower()) not in H30SET
+SEASONS = ['mùa xuân', 'mùa hạ', 'mùa thu', 'mùa đông']
+CBR = re.compile(r'\{([^}]+)\}')
+
+
+def _match(q, pairs, ex):
+    left = [p[0] for p in pairs]
+    right = shuffled([p[1] for p in pairs])
+    return dict(t='match', q=q, L=left, R=right, a=[right.index(p[1]) for p in pairs], ex=ex)
+
+
+def _brace_parts(text):
+    toks = CBR.split(text)
+    return [([t] if k % 2 else t) for k, t in enumerate(toks) if t != '']
+
+
+def hb01(L):
+    p, q, r, w = P['H1'].one().split('||')
+    return MC(q, r, w.split(';'), 'Đáp án đúng: %s.' % r, passage=p)
+
+
+def hb02(L):
+    r, w = P['H2'].one().split('|')
+    return MC('Từ nào dưới đây là từ ngữ chỉ sự vật?', r, w.split(';'),
+              '%s là từ ngữ chỉ sự vật. Các từ %s là từ ngữ chỉ hoạt động.' % (q_quote(r), ', '.join(w.split(';'))))
+
+
+def hb03(L):
+    t, r, w = P['H3'].one().split('|')
+    a, b = r.split(' - ')
+    full = t.replace('(…)', a, 1).replace('(…)', b, 1)
+    return MC('Chọn các từ ngữ chỉ hoạt động thích hợp lần lượt điền vào chỗ trống trong câu văn sau:\n' + t,
+              r, w.split(';'), 'Câu đúng: ' + q_quote(full))
+
+
+def hb04(L):
+    r, w = P['H4'].one().split('|')
+    return MC('Từ nào dưới đây là từ ngữ chỉ hoạt động?', r, w.split(';'),
+              '%s là từ ngữ chỉ hoạt động. Các từ %s là từ ngữ chỉ sự vật.' % (q_quote(r), ', '.join(w.split(';'))))
+
+
+def hb05(L):
+    pic, r, w = P['H5'].one().split('|')
+    return MC('Đáp án nào chỉ gồm các từ ngữ chỉ sự vật có trong bức tranh sau?', r, w.split(';'),
+              'Trong tranh có: %s.' % r, pic=pic)
+
+
+def hb06(L):
+    pic, r, w = P['H6'].one().split('|')
+    return MC('Đáp án nào chỉ gồm các từ ngữ chỉ hoạt động trong bức tranh sau?', r, w.split(';'),
+              'Các hoạt động trong tranh: %s.' % r, pic=pic)
+
+
+def hb07(L):
+    p, m = P['H7'].one().split('|')
+    return MC('Đoạn trích dưới đây miêu tả khung cảnh vào mùa nào?', m, [x for x in SEASONS if x != m],
+              'Đoạn trích tả cảnh %s.' % m, passage=p)
+
+
+def hb08(L):
+    d = P['idiom'].one(L, lambda x: x['kind'] == 'thành ngữ' and OKI(x))
+    full = d['text'].replace('*', '')
+    others = R.sample([x['text'].replace('*', '') for x in IDI if x['kind'] == 'thành ngữ' and OKI(x) and x['mean'] != d['mean']], 3)
+    return MC('Thành ngữ nào dưới đây có nghĩa là “%s”?' % d['mean'], full, others,
+              '%s nghĩa là %s.' % (q_quote(full), d['mean']))
+
+
+def hb09(L):
+    p, q, r, w = P['H9'].one().split('||')
+    return MC(q, r, w.split(';'), 'Đáp án đúng: %s.' % r, passage=p)
+
+
+def _which(item, name):
+    xs = item.split('|')
+    k, ss = xs[0], xs[1:]
+    sents = [x[:-3] for x in ss]
+    idx = [i + 1 for i, x in enumerate(ss) if x.endswith('[%s]' % k)]
+    assert len(idx) == 2, item
+    allp = [(a, b) for a in range(1, 6) for b in range(a + 1, 6) if (a, b) != tuple(idx)]
+    f = lambda p: 'câu (%d) và câu (%d)' % p
+    passage = ' '.join('(%d) %s' % (i + 1, x) for i, x in enumerate(sents))
+    return MC('Những câu nào là %s trong đoạn văn sau?' % name, f(tuple(idx)), [f(p) for p in R.sample(allp, 3)],
+              '%s là: %s.' % (name.capitalize(), '; '.join('(%d) %s' % (i, sents[i - 1]) for i in idx)), passage=passage)
+
+
+def hb10(L):
+    return _which(P['H10'].one(), 'câu nêu đặc điểm')
+
+
+def hb11(L):
+    d = P['idiom'].one(L, lambda x: x['kind'] == 'tục ngữ' and OKI(x))
+    full = d['text'].replace('*', '')
+    others = R.sample([x['text'].replace('*', '') for x in IDI if x['kind'] == 'tục ngữ' and OKI(x) and x['mean'] != d['mean']], 3)
+    return MC('Câu tục ngữ nào dưới đây có ý nghĩa: %s?' % d['mean'], full, others,
+              '%s – nghĩa là %s.' % (q_quote(full), d['mean']))
+
+
+def hb12(L):
+    return _which(P['H12'].one(), 'câu giới thiệu')
+
+
+def hb13(L):
+    r, a, w = P['H13'].one().split('|')
+    return MC('Giải câu đố sau:\n' + r.replace(' / ', '\n'), a, w.split(';'), 'Đáp án: %s.' % a)
+
+
+def hb14(L):
+    pic, r, w = P['H14'].one().split('|')
+    return MC('Câu văn nào dưới đây miêu tả đúng bức tranh sau?', r, w.split(';'), 'Câu đúng: ' + q_quote(r), pic=pic)
+
+
+hb15 = hb14
+
+
+def hb16(L):
+    a, b, w1, w2 = P['H16'].one().split('|')
+    parts = _brace_parts(w1) + ['\n'] + _brace_parts(w2)
+    full = CBR.sub(lambda m: m.group(1), w1 + ', ' + w2)
+    return dict(t='fill', q='Điền “%s” hoặc “%s” thích hợp vào chỗ trống:' % (a, b), parts=parts,
+                ex='Các từ đúng: %s.' % full)
+
+
+def hb17(L):
+    pic, a, b, t = P['H17'].one().split('|')
+    full = CBR.sub(lambda m: m.group(1), t)
+    return dict(t='fill', q='Điền “%s” hoặc “%s” vào chỗ trống để hoàn thành câu văn miêu tả bức tranh sau:' % (a, b),
+                parts=_brace_parts(t), pic=pic, ex='Câu đúng: ' + q_quote(full))
+
+
+hb18 = hb17
+
+
+def hb19(L):
+    d = P['H19'].one()
+    toks = re.split(r'\{(.)\}', d)
+    parts = []
+    for k, t in enumerate(toks):
+        if k % 2:
+            parts.append([t] + (['!' if t == '.' else '.'] if t in '.!' else []))
+        elif t:
+            parts.append(t)
+    full = re.sub(r'\{(.)\}', r'\1', d)
+    return dict(t='fill', q='Điền dấu câu thích hợp vào chỗ trống trong đoạn hội thoại sau:', parts=parts,
+                ex='Đoạn hội thoại đúng:\n' + full)
+
+
+hb20 = hb19
+
+
+def hb21(L):
+    k, t = P['H21'].one().split('|', 1)
+    plain = CM.sub(lambda m: m.group(2), t)
+    ws = [m[1] for m in CM.findall(t) if m[0] == k]
+    lab = B.WORD_LABEL[k].lower().replace('từ ngữ', 'từ')
+    return dict(t='fill', q='Điền số thích hợp vào chỗ trống:', parts=[plain + '\nCâu văn trên có ', [str(len(ws))], ' %s.' % lab],
+                ex='Có %d %s: %s.' % (len(ws), lab, ', '.join(ws)))
+
+
+def _idfill(kind):
+    d = P['idiom'].one(None, lambda x: x['kind'] == kind and OKI(x))
+    m = re.search(r'\*([^*]+)\*', d['text'])
+    full = d['text'].replace('*', '')
+    return dict(t='fill', q='Điền từ còn thiếu vào chỗ trống để hoàn thành câu %s sau:' % kind,
+                parts=[x for x in [d['text'][:m.start()], [m.group(1)], d['text'][m.end():]] if x != ''],
+                ex='%s – nghĩa là %s.' % (q_quote(full), d['mean']))
+
+
+def hb22(L):
+    return _idfill('tục ngữ')
+
+
+def hb23(L):
+    return _idfill('thành ngữ')
+
+
+def hb24(L):
+    cat, ws = P['H24'].one().split('|')
+    pairs = [tuple(w.split(' ', 1)) for w in ws.split(';')]
+    return _match('Hãy ghép hai vế với nhau để tạo thành từ chỉ %s.' % cat, pairs,
+                  'Các từ đúng: %s.' % ', '.join(' '.join(p) for p in pairs))
+
+
+def hb25(L):
+    pairs = []
+    for k in shuffled('shd'):
+        ws = P['w'][k].take(2)
+        pairs.append((', '.join(ws), B.WORD_LABEL[k]))
+    return _match('Hãy ghép các từ ngữ ở cột bên trái với nhóm thích hợp ở cột bên phải.', pairs,
+                  '\n'.join('%s → %s' % p for p in pairs))
+
+
+hb26 = hb25
+
+
+def hb27(L):
+    pairs = [tuple(x.split('|')) for x in P['H27'].one().split(';')]
+    return _match('Hãy ghép hai vế với nhau để tạo thành câu giới thiệu hoàn chỉnh.', pairs,
+                  '\n'.join('%s %s' % p for p in pairs))
+
+
+hb28 = hb27
+
+
+def hb29(L):
+    pairs = [tuple(x.split('|')) for x in P['H29'].one().split(';')]
+    return _match('Hãy ghép hai vế với nhau để tạo thành câu nêu đặc điểm hoàn chỉnh.', pairs,
+                  '\n'.join('%s %s' % p for p in pairs))
+
+
+def hb30(L):
+    pairs = [tuple(x.split('|')) for x in P['H30'].one().split(';')]
+    return _match('Hãy ghép hai vế với nhau để tạo thành thành ngữ hoàn chỉnh.', pairs,
+                  'Các thành ngữ: %s.' % ', '.join('%s %s' % p for p in pairs))
+
 # ===================================================================== đề
 G = {k: v for k, v in globals().items() if callable(v) and k.split('_')[0] in
-     ('s', 'c', 'wc', 'count', 'typed', 'punct', 'ant', 'syn', 'idiom', 'riddle', 'scene', 'reading', 'know', 'food', 'land', 'region', 'env', 'hero', 'cd', 'ad')}
+     ('s', 'c', 'wc', 'count', 'typed', 'punct', 'ant', 'syn', 'idiom', 'riddle', 'scene', 'reading', 'know', 'food', 'land', 'region', 'env', 'hero', 'cd', 'ad') or re.fullmatch(r'hb\d\d', k)}
 
 BLUE = {
-    'huong': ('c_emoji c_pick wc_mc riddle ant_mc c_sent_select s_letters s_words typed_kind idiom_fill '
-              'c_find_wrong know_q s_alpha count_q c_names reading c_fill typed_match s_verse punct '
-              'wc_group c_triple hero_q idiom_meaning s_listen ad_sent food_q s_para cd_place c_defs').split(),
+    'huong': ['hb%02d' % i for i in range(1, 31)],
     'chinhta': ('ad_pick ad_pick ad_choose ad_choose ad_choose ad_wrong ad_group ad_group ad_sent ad_sent '
                 'ad_sent ad_fill ad_fill ad_multi ad_multi c_pick c_pick_wrong c_sent_select c_sent_select c_find_wrong '
                 'c_find_wrong c_fill c_triple c_emoji c_emoji_multi c_group c_names c_place c_defs c_defs').split(),
@@ -996,7 +1214,7 @@ def validate(q):
 
 def qkey(q):
     body = q.get('items') or q.get('opts') or q.get('L') or q.get('parts')
-    return q['q'] + json.dumps(sorted(json.dumps(x, ensure_ascii=False) for x in body), ensure_ascii=False)
+    return q['q'] + q.get('passage', '') + q.get('pic', '') + json.dumps(sorted(json.dumps(x, ensure_ascii=False) for x in body), ensure_ascii=False)
 
 
 CL = {}
